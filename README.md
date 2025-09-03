@@ -181,7 +181,7 @@
             if (timePeriod === 'daily') {
                 const today = new Date().toISOString().slice(0, 10);
                 const todayData = walkingData.filter(d => d.date.startsWith(today));
-                labels = todayData.map(d => new Date(d.date).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }));
+                labels = todayData.map(d => new Date(d.date).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }));
                 data = todayData.map(d => d.steps);
             } else if (timePeriod === 'weekly') {
                 const oneWeekAgo = new Date();
@@ -245,9 +245,8 @@
         // 데이터 저장 (localStorage)
         function saveData() {
             const dataToSave = {
-                dailySteps,
                 goal,
-                walkingData: walkingData.map(item => ({ steps: item.steps, date: item.date }))
+                walkingData: walkingData
             };
             localStorage.setItem('walkingApp', JSON.stringify(dataToSave));
         }
@@ -257,15 +256,19 @@
             const savedData = localStorage.getItem('walkingApp');
             if (savedData) {
                 const parsedData = JSON.parse(savedData);
-                dailySteps = parsedData.dailySteps || 0;
                 goal = parsedData.goal || 0;
-                walkingData = parsedData.walkingData;
+                walkingData = parsedData.walkingData || [];
             }
         }
 
         // 초기 로딩 함수
         window.onload = function() {
             loadData();
+            // 오늘 걸음 수 계산
+            const today = new Date().toISOString().slice(0, 10);
+            dailySteps = walkingData
+                .filter(d => d.date.startsWith(today))
+                .reduce((sum, record) => sum + record.steps, 0);
             updateChart('weekly');
             updateUI();
         };
@@ -278,20 +281,17 @@
                 return;
             }
             
-            // 오늘 날짜에 대한 일일 걸음 수 누적
-            const today = new Date().toISOString().slice(0, 10);
-            let todayRecord = walkingData.find(item => item.date.startsWith(today));
+            // 매 기록마다 새로운 데이터 객체 추가
+            walkingData.push({ date: new Date().toISOString(), steps: steps });
             
-            if (todayRecord) {
-                todayRecord.steps += steps;
-            } else {
-                walkingData.push({ date: today + 'T' + new Date().toLocaleTimeString('en-US', { hour12: false }), steps: steps });
-            }
-
-            dailySteps += steps;
+            // 일일 걸음 수 재계산
+            const today = new Date().toISOString().slice(0, 10);
+            dailySteps = walkingData
+                .filter(d => d.date.startsWith(today))
+                .reduce((sum, record) => sum + record.steps, 0);
             
             updateUI();
-            updateChart('weekly');
+            updateChart('daily');
             saveData();
             showModal('걸음 수가 성공적으로 기록되었습니다!');
             stepsInput.value = '';
